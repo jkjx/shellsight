@@ -12,7 +12,9 @@
 
 A desktop GUI for **Claude Code**, **Codex**, and **OpenCode**. The center pane is the **real CLI TUI** running in a pty — every slash command works natively, today and forever. Around it, a T3-style sidebar reading directly from each provider's native session storage so projects and sessions persist across ShellSight and the underlying CLIs.
 
-<!-- To feature a product screenshot here, add docs/screenshot.png and: ![ShellSight](docs/screenshot.png) -->
+<p align="center">
+  <img src="docs/screenshot.png" alt="ShellSight — a session sidebar across Claude, Codex, OpenCode, Kilo, and Shell, with a file explorer" width="900" />
+</p>
 
 > **Status:** v0.3, macOS-first, early. Expect rough edges.
 
