@@ -1,0 +1,21 @@
+node_modules/
+out/
+dist/
+.vite/
+.DS_Store
+*.log
+*.tsbuildinfo
+.env
+.env.local
+.opencode/
+.idea/
+.vscode/
+.eslintcache
+coverage/
+# The app icon IS committed (CI release builds need it). Regenerate it with
+# `bash scripts/make-icon.sh`. Only ignore truly local/optional build assets.
+build/background.png
+build/options/
+
+# Internal audit/scratch notes — never publish
+z_audit*.md

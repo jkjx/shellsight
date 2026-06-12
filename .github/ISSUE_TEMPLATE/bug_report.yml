@@ -1,0 +1,76 @@
+name: Bug report
+description: Something in ShellSight isn't working the way it should.
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing! Before submitting, please confirm the bug is in
+        **ShellSight** itself rather than the underlying CLI — try the same
+        action in a plain terminal first.
+
+  - type: input
+    id: shellsight-version
+    attributes:
+      label: ShellSight version
+      description: From the About menu, or `package.json` if you're running from source.
+      placeholder: '0.3.1'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider involved
+      multiple: true
+      options:
+        - Claude Code
+        - Codex
+        - OpenCode
+        - Shell (built-in terminal)
+        - ShellSight itself (not provider-specific)
+    validations:
+      required: true
+
+  - type: input
+    id: cli-version
+    attributes:
+      label: Provider CLI version
+      description: e.g. `claude --version`, `codex --version`, `opencode --version`
+      placeholder: 'claude 2.1.152'
+
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: '14.5'
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what actually happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ShellSight
+        2. Click the Claude session for project X
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / console output
+      description: |
+        Anything from the dev console (`Cmd+Opt+I`), the main-process logs
+        (`~/Library/Logs/ShellSight/`), or screenshots.
+      render: shell

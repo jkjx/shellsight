@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a change to ShellSight.
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ShellSight aims to stay focused — read [CONTRIBUTING.md](../../CONTRIBUTING.md)
+        before filing. The "deliberately doesn't do" list in the README is
+        intentional.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation, not your proposed fix.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: How would ShellSight behave once this is done?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Anything you already tried, or other shapes of the solution.

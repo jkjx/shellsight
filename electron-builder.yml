@@ -1,0 +1,83 @@
+appId: dev.shellsight.app
+productName: ShellSight
+directories:
+  output: dist
+  buildResources: build
+artifactName: ${productName}-${version}-${arch}.${ext}
+
+files:
+  - out/**
+  - package.json
+  - "!node_modules/**/{CHANGELOG.md,README.md,LICENSE,*.test.*}"
+
+extraMetadata:
+  main: out/main/index.js
+
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  hardenedRuntime: true
+  minimumSystemVersion: "13.0"
+  gatekeeperAssess: false
+  # Release CI supplies CSC_LINK + CSC_KEY_PASSWORD. Local builds without a
+  # Developer ID certificate remain suitable for testing only.
+  notarize: true
+
+win:
+  icon: build/icon.png # electron-builder generates the .ico from this 512px png
+  target:
+    - target: nsis
+      arch:
+        - x64
+  # No Authenticode cert yet: installers are unsigned (users see a SmartScreen
+  # prompt on first run). Auto-update still works — electron-updater verifies
+  # the sha512 from latest.yml, not the signature.
+
+# Assisted, per-user installer (no admin prompt) so auto-update can replace
+# the install in place.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  icon: build/icon.png
+  category: Development
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  # AppImage is the format electron-updater knows how to update on Linux.
+
+# In-app update channel — GitHub Releases on this repo.
+publish:
+  provider: github
+  owner: jkjx
+  repo: shellsight
+  releaseType: draft
+
+# DMG layout
+dmg:
+  title: ${productName} ${version}
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+
+# Skip ASAR for now to keep native modules simple
+asar: true
+asarUnpack:
+  - "node_modules/node-pty/**"
+  - "node_modules/better-sqlite3/**"

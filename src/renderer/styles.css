@@ -1,0 +1,2013 @@
+@import '@xterm/xterm/css/xterm.css';
+
+:root {
+  --bg: #171717;
+  --bg-elevated: #1e1e1e;
+  --bg-elevated-2: #242424;
+  --bg-hover: #2a2a2a;
+  --bg-active: #333333;
+  --border: #2b2b2b;
+  --border-soft: #222222;
+  --text: #d4d4d4;
+  --text-dim: #8a8a8a;
+  /* Hints/placeholders still render as readable text — keep ≥4.5:1 on --bg. */
+  --text-faint: #767676;
+  --accent: #ff8989;
+  /* Derived from --accent so every accent choice re-tints it. */
+  --accent-dim: color-mix(in srgb, var(--accent) 78%, #000);
+  --danger: #e26d6d;
+  --glass-sidebar-tint-opacity: 0.22;
+  --glass-sidebar-bg: rgba(18, 18, 18, var(--glass-sidebar-tint-opacity));
+  --glass-sidebar-highlight: rgba(255, 255, 255, 0.1);
+  --glass-sidebar-active: rgba(255, 255, 255, 0.16);
+  --glass-sidebar-border: rgba(255, 255, 255, 0.08);
+  --glass-sidebar-shadow: rgba(0, 0, 0, 0.18);
+  --glass-sidebar-text: #f7f7f7;
+  --glass-sidebar-text-dim: #d8d8d8;
+  --glass-sidebar-text-faint: #b8b8b8;
+  --titlebar-h: 38px;
+  --sidebar-w: 280px;
+  --ui-font-size: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  /* Transparent so the native window material (macOS sidebar vibrancy) shows
+     through wherever an element doesn't paint its own opaque background.
+     On non-mac this reveals the solid window backgroundColor instead. */
+  background: transparent;
+  color: var(--text);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  font-size: var(--ui-font-size);
+  overflow: hidden;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+input,
+select {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* ---- Dark scrollbars everywhere -------------------------------------- */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a3a3a;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4a4a4a;
+  background-clip: content-box;
+}
+
+/* xterm.js scrollbar — override the addon's defaults */
+.xterm-viewport::-webkit-scrollbar {
+  width: 10px;
+}
+.xterm-viewport::-webkit-scrollbar-track {
+  background: transparent;
+}
+.xterm-viewport::-webkit-scrollbar-thumb {
+  background: #3a3a3a;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 6px;
+}
+.xterm-viewport::-webkit-scrollbar-thumb:hover {
+  background: #4a4a4a;
+  background-clip: content-box;
+}
+.xterm-viewport {
+  background-color: transparent !important;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---- Window-spanning chrome (drawer + nav + breadcrumb) -------------- */
+
+.chrome {
+  display: flex;
+  align-items: center;
+  height: var(--titlebar-h);
+  /* Transparent + borderless so the 38px title row over the sidebar is frosted
+     and continuous with the sidebar below it — the frost reaches the top
+     (Codex-style) without absolute positioning, which would break the macOS
+     vibrancy passthrough. Over the content area this reads as a translucent
+     titlebar strip above the opaque pane. */
+  background: transparent;
+  -webkit-app-region: drag;
+  padding-right: 8px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.chrome-traffic-spacer {
+  width: 76px;
+  height: 100%;
+}
+.chrome-btn {
+  -webkit-app-region: no-drag;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+}
+.chrome-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.chrome-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.chrome-breadcrumb {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-size: var(--ui-font-size);
+  color: var(--text-dim);
+  min-width: 0;
+  overflow: hidden;
+}
+.chrome-breadcrumb .sep {
+  color: var(--text-faint);
+}
+.chrome-breadcrumb .crumb-project {
+  color: var(--text);
+  font-weight: 500;
+}
+.chrome-breadcrumb .crumb-session {
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* ---- Body row: sidebar + resize handle + pane ----------------------- */
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar-wrap {
+  flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
+  background: var(--glass-sidebar-bg);
+  box-shadow: 14px 0 34px var(--glass-sidebar-shadow);
+}
+
+.sidebar-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 18% 0%,
+      color-mix(in srgb, var(--accent) 8%, transparent),
+      transparent 42%
+    );
+}
+
+.resize-handle {
+  width: 4px;
+  cursor: col-resize;
+  background: transparent;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  transition: background 0.15s ease;
+}
+.resize-handle:hover,
+.resize-handle:active {
+  background: var(--accent);
+}
+
+/* ---- Project explorer ------------------------------------------------ */
+
+.explorer-wrap {
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+}
+
+.explorer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.explorer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 38px;
+  padding: 5px 6px 5px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.explorer-heading {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--ui-font-size);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-tool,
+.explorer-reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  color: var(--text-faint);
+}
+
+.explorer-tool:hover:not(:disabled),
+.explorer-reveal:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.explorer-tool:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.explorer-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0 8px;
+}
+
+.explorer-row {
+  display: flex;
+  align-items: center;
+  height: 25px;
+  min-width: max-content;
+  padding-right: 4px;
+}
+
+.explorer-row:hover {
+  background: var(--bg-hover);
+}
+
+.explorer-row.selected {
+  background: var(--bg-active);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.explorer-row.drop-target {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: 1px solid var(--accent-dim);
+  outline-offset: -1px;
+}
+
+/* Whole-tree drop zone shown while dragging files in from Finder. */
+.explorer-tree.drop-active {
+  outline: 2px dashed var(--accent-dim);
+  outline-offset: -3px;
+  border-radius: 6px;
+  animation: explorer-drop-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes explorer-drop-pulse {
+  0%,
+  100% {
+    outline-color: var(--accent-dim);
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+  }
+  50% {
+    outline-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+
+.explorer-row.selected .explorer-name {
+  color: var(--text);
+}
+
+.explorer-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  text-align: left;
+}
+
+.explorer-entry svg {
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+.folder-icon {
+  transition:
+    transform 0.22s ease,
+    color 0.22s ease,
+    opacity 0.22s ease;
+  transform-origin: center;
+}
+.project-row.expanded .folder-icon,
+.explorer-entry[aria-expanded='true'] .folder-icon {
+  color: var(--accent);
+  opacity: 1;
+  transform: translateY(-1px) scale(1.06);
+}
+
+/* VS Code "Seti" file-type glyphs — a webfont coloured per file type. Rendered
+   at ~150% of the label like VS Code, so the glyph reads larger than the text. */
+.seti-icon {
+  font-family: 'seti-icons';
+  font-size: 21px;
+  line-height: 1;
+  width: 22px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Seti has no folder icons — folders use a rotating chevron, like VS Code. */
+.explorer-twistie {
+  width: 22px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.explorer-twistie.expanded {
+  transform: rotate(90deg);
+}
+.explorer-twistie svg {
+  color: var(--text-faint);
+}
+
+.explorer-name {
+  color: var(--text-dim);
+  font-size: var(--ui-font-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-rename {
+  width: 150px;
+  min-width: 60px;
+  padding: 1px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--ui-font-size);
+  outline: none;
+}
+
+.explorer-row:hover .explorer-name {
+  color: var(--text);
+}
+
+.explorer-reveal {
+  visibility: hidden;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.explorer-row:hover .explorer-reveal {
+  visibility: visible;
+}
+
+.explorer-children {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease;
+}
+.explorer-children.expanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.explorer-children-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.explorer-note,
+.explorer-empty {
+  padding: 8px 12px;
+  color: var(--text-faint);
+  font-size: var(--ui-font-size);
+}
+
+.explorer-note.error {
+  color: var(--danger);
+}
+
+.explorer-error {
+  padding: 7px 10px;
+  color: var(--danger);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--ui-font-size);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explorer-children {
+    transition: none;
+  }
+  .explorer-tree.drop-active {
+    animation: none;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+}
+
+/* ---- Sidebar ---------------------------------------------------------- */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  z-index: 1;
+  color: var(--glass-sidebar-text);
+}
+/* The sidebar is focusable so it can own arrow-key session navigation, but the
+   default focus ring would frame the whole pane — suppress it. */
+.sidebar:focus,
+.sidebar:focus-visible {
+  outline: none;
+}
+
+.sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 6px;
+  -webkit-app-region: no-drag;
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--glass-sidebar-text-dim);
+  text-align: left;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+.action-row:hover {
+  background: var(--glass-sidebar-highlight);
+  color: var(--glass-sidebar-text);
+}
+.action-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--glass-sidebar-text-faint);
+}
+.action-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.provider-icon-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: #171717;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.action-row:hover .action-icon,
+.footer-row:hover .action-icon {
+  color: var(--accent);
+}
+.action-row .action-kbd {
+  margin-left: auto;
+  color: var(--glass-sidebar-text-faint);
+  font-size: var(--ui-font-size);
+  padding: 1px 5px;
+  border: 1px solid var(--glass-sidebar-border);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.sidebar-divider {
+  height: 1px;
+  background: var(--glass-sidebar-border);
+  margin: 4px 10px 0;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 6px 12px;
+  -webkit-app-region: no-drag;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+  background-clip: content-box;
+}
+
+.project {
+  margin-bottom: 1px;
+}
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--glass-sidebar-text);
+  /* cursor set in the drag-and-drop section below (grab/grabbing) */
+  font-size: var(--ui-font-size);
+  user-select: none;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.project-row:hover {
+  background: var(--glass-sidebar-highlight);
+}
+.project-row .folder-icon {
+  font-size: var(--ui-font-size);
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+.project-row .name {
+  flex: 1;
+  min-width: 28px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.project-row .new {
+  opacity: 0;
+  color: var(--glass-sidebar-text-faint);
+  font-size: 14px;
+  padding: 0 4px;
+  margin-left: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+}
+.project-row:hover .new {
+  opacity: 1;
+}
+.project-row .new:hover {
+  color: var(--accent);
+}
+
+.session-list {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease,
+    margin 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.session-list.expanded {
+  grid-template-rows: 1fr;
+  margin: 1px 0 4px;
+  opacity: 1;
+  pointer-events: auto;
+}
+.session-list-inner {
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding-left: 5px;
+}
+.session-overflow {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease;
+}
+.session-overflow.expanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.session-overflow-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.session-overflow .session-row {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.28s ease,
+    transform 0.28s ease,
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.session-overflow.expanded .session-row {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-list,
+  .session-overflow {
+    transition: none;
+  }
+  .session-overflow .session-row {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .running-dot,
+  .waiting-dot {
+    animation: none;
+  }
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 6px;
+  color: var(--glass-sidebar-text-dim);
+  cursor: pointer;
+  font-size: var(--ui-font-size);
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+/* Unread indicator — a single blue dot shown in place of the timestamp. */
+.unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #4aa3ff;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+/* Waiting indicator — a pulsing attention dot shown while the session's agent is
+   stalled at a prompt waiting for the user (e.g. an approval request). Takes
+   precedence over the amber running dot: the agent isn't working, it needs you. */
+.waiting-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e96aa4;
+  flex-shrink: 0;
+  margin-left: 4px;
+  animation: terminal-pulse 1.4s ease-in-out infinite;
+}
+/* Running indicator — a pulsing amber dot shown while the session's pane is
+   actively working (busy). Takes precedence over the unread dot/timestamp. */
+.running-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f5a623;
+  flex-shrink: 0;
+  margin-left: 4px;
+  animation: terminal-pulse 1.4s ease-in-out infinite;
+}
+.session-row:hover {
+  background: var(--glass-sidebar-highlight);
+  color: var(--glass-sidebar-text);
+}
+.session-row.active {
+  background: var(--glass-sidebar-active);
+  color: var(--glass-sidebar-text);
+}
+.session-row.selected {
+  background: rgba(246, 193, 119, 0.12);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.session-row.selected.active {
+  background: rgba(246, 193, 119, 0.2);
+}
+/* Keyboard-navigation cursor — a soft accent ring, distinct from the filled
+   "active" (open) and "selected" (multi-select) states so all three can coexist. */
+.session-row.highlighted {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--glass-sidebar-text);
+}
+.project.selected > .project-row {
+  background: rgba(246, 193, 119, 0.12);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.project.active-project > .project-row {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: none;
+  color: var(--glass-sidebar-text);
+}
+.project.active-project.selected > .project-row {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: none;
+}
+/* Type-to-find ring on a folder — same soft accent ring as a session's keyboard
+   cursor, placed last so it shows even over the active/selected backgrounds. */
+.project-row.typeahead {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.session-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session-preview {
+  color: var(--glass-sidebar-text-faint);
+  margin-left: 6px;
+}
+.session-time {
+  color: #ababab;
+  font-size: 12px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+.session-row:hover .session-time {
+  color: var(--glass-sidebar-text-dim);
+}
+.session-empty {
+  padding: 5px 12px;
+  color: var(--glass-sidebar-text-faint);
+  font-size: var(--ui-font-size);
+}
+
+/* ---- Pinned section — pins from any project, surfaced at the sidebar root
+   with their project name prefixed. ---- */
+.section-label {
+  padding: 6px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--glass-sidebar-text-faint);
+  user-select: none;
+}
+.pinned-section {
+  margin-bottom: 2px;
+}
+.pinned-project {
+  color: var(--glass-sidebar-text-faint);
+}
+
+.show-more {
+  display: block;
+  width: 100%;
+  padding: 4px 8px 4px 12px;
+  margin-top: 2px;
+  font-size: var(--ui-font-size);
+  color: var(--glass-sidebar-text-faint);
+  text-align: left;
+  border-radius: 5px;
+}
+.show-more:hover {
+  background: var(--glass-sidebar-highlight);
+  color: var(--glass-sidebar-text-dim);
+}
+
+.provider-icon {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Drag-and-drop project reordering */
+.project.dragging {
+  opacity: 0.4;
+}
+/* Indicator sits on the edge the folder will actually land on: top when
+   dropping before the hovered folder, bottom when dropping after it. */
+.project.drag-over.drag-over-before > .project-row {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.project.drag-over.drag-over-after > .project-row {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.project-row {
+  cursor: grab;
+}
+.project.dragging .project-row {
+  cursor: grabbing;
+}
+
+.empty {
+  padding: 14px 14px;
+  color: var(--glass-sidebar-text-faint);
+  font-size: var(--ui-font-size);
+  line-height: 1.55;
+}
+
+/* ---- Bulk-action bar ------------------------------------------------- */
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--glass-sidebar-border);
+  border-bottom: 1px solid var(--glass-sidebar-border);
+  font-size: var(--ui-font-size);
+  color: var(--glass-sidebar-text);
+  gap: 8px;
+}
+.bulk-count {
+  font-weight: 500;
+}
+.bulk-hint {
+  color: var(--glass-sidebar-text-faint);
+  font-weight: 400;
+}
+.bulk-actions {
+  display: flex;
+  gap: 4px;
+}
+.bulk-actions button {
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: var(--ui-font-size);
+  color: var(--glass-sidebar-text-dim);
+  background: rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--glass-sidebar-border);
+}
+.bulk-actions button:hover {
+  background: var(--glass-sidebar-highlight);
+  color: var(--glass-sidebar-text);
+}
+.bulk-actions button.danger-text {
+  color: var(--danger);
+}
+.bulk-actions button.danger-text:hover {
+  background: rgba(226, 109, 109, 0.15);
+}
+.bulk-actions button.clear {
+  background: transparent;
+  border: none;
+  color: var(--glass-sidebar-text-faint);
+}
+.bulk-actions button.clear:hover {
+  color: var(--glass-sidebar-text-dim);
+  background: var(--glass-sidebar-highlight);
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--glass-sidebar-border);
+  padding: 6px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  -webkit-app-region: no-drag;
+}
+.footer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: var(--glass-sidebar-text-faint);
+  font-size: var(--ui-font-size);
+  line-height: 18px;
+  text-align: left;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+.footer-row .action-icon {
+  transform: translateY(1px);
+}
+.footer-row:hover {
+  background: var(--glass-sidebar-highlight);
+  color: var(--glass-sidebar-text);
+}
+.footer-row:hover .action-icon {
+  color: var(--accent);
+}
+
+/* ---- Main pane ------------------------------------------------------- */
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  background: var(--bg);
+  min-width: 0;
+  position: relative;
+}
+
+/* All open Terminals stack here; only .active is visible. */
+.terminal-stack {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.pane-slot {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.pane-slot.active {
+  visibility: visible;
+}
+
+.terminal-shell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.terminal-host {
+  flex: 1;
+  /* A flex item defaults to min-width: auto, which lets it grow to its
+     content. xterm's wide content would then inflate the host, FitAddon
+     measures the inflated width, computes more columns, and it runs away
+     through the ResizeObserver. Pin min-width: 0 + hide overflow so the host
+     stays bounded by the pane and the column count matches the visible width. */
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.terminal-host .xterm {
+  /* Keep the viewport flush with the pane edge so its native scrollbar is
+     flush right. xterm's screen still uses this padding as a text gutter. */
+  padding: 8px 12px 4px;
+}
+.terminal-host .xterm,
+.terminal-host .xterm-viewport,
+.terminal-host .xterm-screen {
+  height: 100% !important;
+}
+/* In-terminal search bar (Cmd+F), floated top-right over the viewport. */
+.terminal-search {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel, #1f2127);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.terminal-search-input {
+  width: 180px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+.terminal-search-input:focus {
+  border-color: var(--accent);
+}
+.terminal-search-count {
+  min-width: 56px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.terminal-search-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 12px;
+  cursor: pointer;
+}
+.terminal-search-btn:hover {
+  background: var(--border);
+  color: var(--text);
+}
+.terminal-search-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.terminal-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-faint);
+  background: rgba(15, 17, 21, 0.82);
+  pointer-events: none;
+  z-index: 1;
+}
+.terminal-spinner-wrap {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+}
+.terminal-spinner {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: terminal-spin 0.8s linear infinite;
+}
+.terminal-spinner-icon {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+  animation: terminal-pulse 1.4s ease-in-out infinite;
+}
+@keyframes terminal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes terminal-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.sidebar-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: var(--ui-font-size);
+  color: var(--text-faint);
+}
+.sidebar-loading-spinner {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: terminal-spin 0.8s linear infinite;
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-faint);
+}
+.placeholder-logo {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 6px;
+  opacity: 0.92;
+  filter: drop-shadow(0 6px 24px rgba(246, 140, 70, 0.28));
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.placeholder-kbd {
+  font-size: var(--ui-font-size);
+  color: var(--text-faint);
+  margin-top: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+/* ---- Context menu ---------------------------------------------------- */
+
+.ctx-menu {
+  position: fixed;
+  background: var(--bg-elevated-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  min-width: 200px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+.ctx-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 5px;
+  color: var(--text);
+  text-align: left;
+  font-size: var(--ui-font-size);
+  gap: 0px;
+}
+.ctx-item:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.ctx-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ctx-item.danger {
+  color: var(--danger);
+}
+.ctx-item.danger:hover {
+  background: rgba(226, 109, 109, 0.1);
+}
+.ctx-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+.ctx-shortcut {
+  color: var(--text-faint);
+  font-size: var(--ui-font-size);
+}
+
+/* ---- Overlays / palette / settings ----------------------------------- */
+
+.palette-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 10, 14, 0.55);
+  z-index: 900;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 14vh;
+  backdrop-filter: blur(2px);
+}
+
+.palette {
+  width: 520px;
+  background: var(--bg-elevated-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.palette-input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  padding: 14px 16px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.palette-input::placeholder {
+  color: var(--text-faint);
+}
+.palette-results {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.palette-empty {
+  padding: 18px;
+  color: var(--text-faint);
+  text-align: center;
+  font-size: var(--ui-font-size);
+}
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.palette-row.active {
+  background: var(--bg-hover);
+}
+.palette-text {
+  min-width: 0;
+  flex: 1;
+}
+.palette-title {
+  color: var(--text);
+  font-size: var(--ui-font-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-path {
+  color: var(--text-faint);
+  font-size: var(--ui-font-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Settings */
+.settings-panel {
+  width: 820px;
+  max-height: 80vh;
+  background: var(--bg-elevated-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+}
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.settings-close {
+  color: var(--text-faint);
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.settings-close:hover {
+  color: var(--text);
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  min-height: 480px;
+  overflow: hidden;
+}
+.settings-tabs {
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+.settings-tabs button {
+  width: 100%;
+  text-align: left;
+  color: var(--text-dim);
+  font-size: var(--ui-font-size);
+  padding: 7px 9px;
+  border-radius: 6px;
+}
+.settings-tabs button:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.settings-tabs button.active {
+  color: var(--text);
+  background: var(--bg-active);
+}
+.settings-body {
+  overflow-y: auto;
+  /* Never let a wide control (e.g. a <select> with long project paths) push the
+     whole panel sideways — keep everything inside the modal width. */
+  overflow-x: hidden;
+  padding: 6px 18px 18px;
+}
+.settings-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.settings-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-elevated);
+  margin-bottom: 6px;
+  font-size: var(--ui-font-size);
+}
+.settings-list-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.settings-list-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-section {
+  margin-top: 14px;
+}
+.settings-section-title {
+  font-size: var(--ui-font-size);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  padding: 6px 0 8px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.settings-section-title.clickable {
+  cursor: pointer;
+}
+.settings-section-title.clickable:hover {
+  color: var(--text-dim);
+}
+.settings-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 2px;
+}
+.settings-row {
+  display: grid;
+  /* minmax(0, 1fr) lets the control column shrink below its content's intrinsic
+     width so long <select>/input values clip instead of widening the panel. */
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.settings-label {
+  color: var(--text-dim);
+  font-size: var(--ui-font-size);
+}
+.settings-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.settings-control input[type='text'],
+.settings-control input[type='number'],
+.settings-control select,
+.settings-control textarea {
+  flex: 1;
+  /* Allow flex children to shrink past their content width (selects default to
+     min-width:auto, which is what forces horizontal overflow otherwise). */
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 5px 8px;
+  outline: none;
+}
+.settings-control input[type='text']:focus,
+.settings-control input[type='number']:focus,
+.settings-control select:focus,
+.settings-control textarea:focus {
+  border-color: var(--accent);
+}
+/* Keep the number field compact rather than stretching full width. */
+.settings-control input[type='number'] {
+  flex: 0 0 auto;
+  width: 72px;
+}
+.input-with-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.slider-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.slider-control input[type='range'] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.slider-value {
+  flex: 0 0 44px;
+  color: var(--text-dim);
+  font-size: var(--ui-font-size);
+  text-align: right;
+}
+.settings-control textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+.settings-control input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  position: relative;
+}
+.settings-control input[type='checkbox']:hover {
+  border-color: var(--accent);
+}
+.settings-control input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.settings-control input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.settings-control input[type='checkbox']:focus-visible {
+  border-color: var(--accent);
+}
+.muted {
+  color: var(--text-faint);
+}
+.custom-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.provider-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.provider-template-row {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 0.8fr) minmax(240px, 1.6fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.provider-template-row:last-child {
+  border-bottom: 0;
+}
+.provider-template-main,
+.provider-template-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.provider-template-main span {
+  color: var(--text);
+}
+.provider-template-main input,
+.provider-template-meta input {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: var(--ui-font-size);
+  outline: none;
+}
+.provider-template-main input:focus,
+.provider-template-meta input:focus {
+  border-color: var(--accent);
+}
+.provider-template-meta span {
+  color: var(--text-faint);
+  font-size: var(--ui-font-size);
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+.disabled-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.disabled-provider-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.provider-template-row code,
+.provider-template-main code,
+.provider-template-meta code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: var(--ui-font-size);
+  color: var(--text-dim);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+.custom-provider-row {
+  display: grid;
+  grid-template-columns: auto minmax(60px, 1fr) minmax(80px, 1.2fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.custom-provider-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.reveal {
+  color: var(--accent);
+  font-size: var(--ui-font-size);
+}
+.reveal:hover {
+  text-decoration: underline;
+}
+
+.accent-row {
+  display: flex;
+  gap: 8px;
+}
+.accent-chip {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+.accent-chip.selected {
+  border-color: var(--text);
+}
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  background: var(--bg-active);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--ui-font-size);
+}
+.update-banner button {
+  color: var(--text-faint);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.update-banner button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* ---- Schedules panel ------------------------------------------------ */
+
+.schedules-panel {
+  width: 720px;
+}
+.schedule-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.btn-primary {
+  background: var(--bg-active);
+  color: var(--text);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.btn-primary:hover {
+  background: #3a3a3a;
+}
+.schedule-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.schedule-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  margin-bottom: 6px;
+}
+.schedule-row-main {
+  min-width: 0;
+  flex: 1;
+}
+.schedule-name {
+  font-weight: 500;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.schedule-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--ui-font-size);
+  color: var(--text-dim);
+  min-width: 0;
+}
+.schedule-tag {
+  font-size: var(--ui-font-size);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--bg-active);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+.schedule-tag-disabled {
+  background: rgba(226, 109, 109, 0.15);
+  color: #f48c8c;
+}
+.schedule-command {
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: var(--ui-font-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.schedule-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: 12px;
+  flex-shrink: 0;
+}
+.schedule-actions button {
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: var(--ui-font-size);
+  color: var(--text-dim);
+}
+.schedule-actions button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.schedule-actions button.danger-text {
+  color: var(--danger);
+}
+.schedule-actions button.danger-text:hover {
+  background: rgba(226, 109, 109, 0.1);
+}
+
+.schedule-editor textarea,
+.schedule-editor input[type='text'] {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 6px 8px;
+  outline: none;
+  font-family: 'SF Mono', Menlo, monospace;
+  font-size: var(--ui-font-size);
+}
+.schedule-editor textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+.schedule-editor textarea:focus,
+.schedule-editor input:focus {
+  border-color: var(--accent);
+}
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.editor-actions button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.editor-actions button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.preset-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: var(--ui-font-size);
+}
+.preset-chip.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.preset-chip:hover:not(.selected) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.accent-coral { background: #ff8989; }
+.accent-amber { background: #f6c177; }
+.accent-orange { background: #f08c54; }
+.accent-violet { background: #c397d8; }
+.accent-teal { background: #79c8c8; }
+.accent-rose { background: #e96aa4; }
+
+.error-boundary {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 8, 12, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  z-index: 9999;
+}
+.error-boundary-card {
+  max-width: 720px;
+  width: 100%;
+  background: var(--bg-panel, var(--bg-elevated));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.error-boundary-card h1 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text);
+}
+.error-boundary-stack {
+  max-height: 280px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: var(--ui-font-size);
+  white-space: pre-wrap;
+  color: var(--text-dim);
+}
+.error-boundary-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.error-boundary-actions button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.error-boundary-actions button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.error-boundary-actions .btn-primary {
+  background: var(--accent);
+  color: #111;
+}
+.schedule-status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.schedule-status-dot.ok { background: #6ec96b; }
+.schedule-status-dot.fail { background: #e96aa4; }
+
+.settings-hint {
+  margin: 10px 2px 0;
+  font-size: var(--ui-font-size);
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.settings-hint code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: var(--ui-font-size);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.no-cli {
+  max-width: 420px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+.no-cli-title {
+  font-size: var(--ui-font-size);
+  font-weight: 600;
+  color: var(--text);
+}
+.no-cli-body {
+  font-size: var(--ui-font-size);
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.no-cli-body code,
+.no-cli-hint code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: var(--ui-font-size);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.no-cli-links {
+  list-style: none;
+  padding: 0;
+  margin: 2px 0;
+  display: flex;
+  gap: 16px;
+}
+.no-cli-links a {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: var(--ui-font-size);
+}
+.no-cli-links a:hover {
+  text-decoration: underline;
+}
+.no-cli-hint {
+  font-size: var(--ui-font-size);
+  color: var(--text-dim);
+  opacity: 0.8;
+}
+
+.prompt-dialog {
+  width: 420px;
+  max-width: 90vw;
+  margin-top: 18vh;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+.prompt-title {
+  font-size: var(--ui-font-size);
+  font-weight: 600;
+  color: var(--text);
+}
+.prompt-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--ui-font-size);
+}
+.prompt-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.prompt-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.prompt-actions button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.prompt-actions button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.prompt-actions .btn-primary {
+  background: var(--accent);
+  color: #111;
+}

@@ -1,0 +1,189 @@
+// Bakes VS Code's built-in "Seti" file-icon theme into a generated TS module
+// the renderer uses for file-type icons. Seti is a glyph FONT (seti.woff) plus a
+// manifest mapping file types to a glyph + color — this is what Cursor / VS Code
+// show out of the box (no icon extension installed).
+//
+//   node scripts/sync-file-icons.mjs
+//
+// The whole theme is small, so the full maps are bundled (no curation). The font
+// is embedded as base64 so the output is self-contained. Source is read from an
+// installed editor's built-in theme-seti extension.
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SETI_DIRS = [
+  '/Applications/Cursor.app/Contents/Resources/app/extensions/theme-seti',
+  '/Applications/Visual Studio Code.app/Contents/Resources/app/extensions/theme-seti',
+  '/Applications/VSCodium.app/Contents/Resources/app/extensions/theme-seti',
+]
+
+let setiDir
+for (const d of SETI_DIRS) {
+  try {
+    readFileSync(join(d, 'icons', 'vs-seti-icon-theme.json'))
+    setiDir = d
+    break
+  } catch {
+    /* try next */
+  }
+}
+if (!setiDir) {
+  console.error(
+    'Could not find the built-in Seti theme. Install VS Code or Cursor, or add\n' +
+      'its theme-seti path to SETI_DIRS in scripts/sync-file-icons.mjs.',
+  )
+  process.exit(1)
+}
+
+const manifest = JSON.parse(readFileSync(join(setiDir, 'icons', 'vs-seti-icon-theme.json'), 'utf8'))
+const fontBase64 = readFileSync(join(setiDir, 'icons', 'seti.woff')).toString('base64')
+
+// Map common file extensions to the VS Code language id Seti keys icons on.
+// Seti resolves icons as: fileName -> fileExtension -> languageId -> default, so
+// extensions not present in fileExtensions fall through to their language here.
+const EXT_TO_LANG = {
+  ts: 'typescript', mts: 'typescript', cts: 'typescript',
+  tsx: 'typescriptreact',
+  js: 'javascript', mjs: 'javascript', cjs: 'javascript',
+  jsx: 'javascriptreact',
+  json: 'json', json5: 'json',
+  jsonc: 'jsonc', jsonl: 'jsonl',
+  md: 'markdown', markdown: 'markdown', mdx: 'markdown',
+  yml: 'yaml', yaml: 'yaml',
+  py: 'python', pyi: 'python', pyw: 'python',
+  rb: 'ruby', gemspec: 'ruby', podspec: 'ruby',
+  go: 'go',
+  rs: 'rust',
+  java: 'java',
+  c: 'c',
+  h: 'cpp', hpp: 'cpp', hh: 'cpp', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hxx: 'cpp',
+  cs: 'csharp',
+  php: 'php', phtml: 'php',
+  lua: 'lua',
+  sh: 'shellscript', bash: 'shellscript', zsh: 'shellscript', fish: 'shellscript', ksh: 'shellscript',
+  sql: 'sql',
+  swift: 'swift',
+  kt: 'kotlin', kts: 'kotlin',
+  dart: 'dart',
+  clj: 'clojure', cljs: 'clojure', cljc: 'clojure',
+  coffee: 'coffeescript',
+  groovy: 'groovy',
+  jl: 'julia',
+  hs: 'haskell',
+  ml: 'ocaml', mli: 'ocaml',
+  pl: 'perl', pm: 'perl',
+  r: 'r',
+  xml: 'xml', xsd: 'xml', xsl: 'xml', xslt: 'xml', plist: 'xml',
+  html: 'html', htm: 'html', xhtml: 'html',
+  css: 'css',
+  scss: 'scss',
+  less: 'less',
+  styl: 'stylus',
+  vue: 'vue',
+  tex: 'latex', ltx: 'latex',
+  bat: 'bat', cmd: 'bat',
+  ps1: 'powershell', psm1: 'powershell', psd1: 'powershell',
+  properties: 'properties', ini: 'properties', conf: 'properties', cfg: 'properties',
+  ex: 'elixir', exs: 'elixir',
+  elm: 'elm',
+  fs: 'fsharp', fsx: 'fsharp', fsi: 'fsharp',
+  vala: 'vala',
+  bicep: 'bicep',
+  m: 'objective-c', mm: 'objective-cpp',
+  cu: 'cuda-cpp', cuh: 'cuda-cpp',
+  hbs: 'handlebars', handlebars: 'handlebars',
+  pug: 'jade', jade: 'jade',
+  haml: 'haml',
+  gitignore: 'ignore', dockerignore: 'ignore', npmignore: 'ignore', eslintignore: 'ignore',
+  dockerfile: 'dockerfile',
+  makefile: 'makefile', mk: 'makefile',
+}
+
+// Parse a Seti fontCharacter like "\\E060" into its code point.
+function toCodePoint(fontChar) {
+  return parseInt(String(fontChar).replace(/^\\+/, '').trim(), 16)
+}
+
+const def = (id) => manifest.iconDefinitions[id]
+
+// Collect only the icon definitions actually referenced by the maps we emit.
+const usedIds = new Set([manifest.file])
+const collect = (map) => {
+  const out = {}
+  for (const [k, v] of Object.entries(map)) {
+    out[k.toLowerCase()] = v
+    usedIds.add(v)
+  }
+  return out
+}
+const fileNames = collect(manifest.fileNames)
+const fileExtensions = collect(manifest.fileExtensions)
+const languageIds = collect(manifest.languageIds)
+// EXT_TO_LANG values must point at languages Seti actually defines.
+const extToLang = {}
+for (const [ext, lang] of Object.entries(EXT_TO_LANG)) {
+  if (manifest.languageIds[lang]) extToLang[ext] = lang
+}
+
+const iconDefs = {}
+for (const id of [...usedIds].sort()) {
+  const d = def(id)
+  if (!d) continue
+  iconDefs[id] = { c: toCodePoint(d.fontCharacter), color: d.fontColor ?? null }
+}
+
+const entries = (obj, fmt) =>
+  Object.entries(obj)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `  ${JSON.stringify(k)}: ${fmt(v)},`)
+    .join('\n')
+
+const out = `// AUTO-GENERATED by scripts/sync-file-icons.mjs — do not edit by hand.
+// Source: VS Code built-in "Seti" file-icon theme (MIT License), read from
+// ${setiDir.replace('/Applications', '<editor>')}.
+
+/** Base64-encoded seti.woff glyph font. */
+export const SETI_FONT_BASE64 =
+  '${fontBase64}'
+
+/** Default icon id for unmatched files. */
+export const DEFAULT_FILE_ICON = ${JSON.stringify(manifest.file)}
+
+/** Icon id -> { code point, color }. */
+export const ICON_DEFS: Record<string, { c: number; color: string | null }> = {
+${entries(iconDefs, (v) => `{ c: ${v.c}, color: ${JSON.stringify(v.color)} }`)}
+}
+
+/** Lowercased exact filename -> icon id. */
+export const FILE_NAME_ICONS: Record<string, string> = {
+${entries(fileNames, JSON.stringify)}
+}
+
+/** File extension (longest suffix first) -> icon id. */
+export const FILE_EXT_ICONS: Record<string, string> = {
+${entries(fileExtensions, JSON.stringify)}
+}
+
+/** VS Code language id -> icon id. */
+export const LANG_ICONS: Record<string, string> = {
+${entries(languageIds, JSON.stringify)}
+}
+
+/** File extension -> language id (for the languageId fall-through). */
+export const EXT_TO_LANG: Record<string, string> = {
+${entries(extToLang, JSON.stringify)}
+}
+`
+
+const here = dirname(fileURLToPath(import.meta.url))
+const target = join(here, '..', 'src', 'renderer', 'util', 'fileIcons.generated.ts')
+writeFileSync(target, out)
+
+console.log(`Wrote ${target}`)
+console.log(
+  `  ${Object.keys(fileNames).length} filenames, ${Object.keys(fileExtensions).length} extensions, ` +
+    `${Object.keys(languageIds).length} languages, ${Object.keys(iconDefs).length} icons, ` +
+    `font ${(fontBase64.length / 1024).toFixed(0)}KB`,
+)
