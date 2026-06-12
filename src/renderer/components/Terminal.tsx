@@ -4,6 +4,7 @@ import type { ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
+import { Unicode11Addon } from '@xterm/addon-unicode11'
 import type { Provider, Settings } from '@shared/types'
 import { api } from '../api'
 import { terminalColorQueryResponse } from '../util/terminal-colors'
@@ -191,6 +192,12 @@ export function Terminal({
     termRef.current = term
     fitRef.current = fit
     searchRef.current = searchAddon
+    // Unicode 11 widths: without this xterm measures emoji/CJK glyphs with the
+    // older Unicode 6 table, disagreeing with what modern shells/agents assume
+    // and producing exactly the cursor-misalignment/wrapping artifacts this
+    // pane is prone to. Needs allowProposedApi (set above). Disposed with term.
+    term.loadAddon(new Unicode11Addon())
+    term.unicode.activeVersion = '11'
     term.loadAddon(fit)
     term.loadAddon(searchAddon)
     // Keep the search bar's match counter in sync with xterm's results.

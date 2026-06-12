@@ -19,6 +19,10 @@ jobs:
   release:
     runs-on: macos-latest
     timeout-minutes: 40
+    # Binds the signing secrets to a named environment. Add required reviewers
+    # / a "v*" tag deployment policy under Settings → Environments → release to
+    # gate publishing (a pushed tag alone then can't sign + ship).
+    environment: release
     env:
       # `secrets` isn't available in step-level `if:` expressions — probe it
       # into an env var here (where secrets ARE allowed) and gate on that.
@@ -101,6 +105,7 @@ jobs:
             platform: linux
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    environment: release
 
     steps:
       - uses: actions/checkout@v4
@@ -123,3 +128,30 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --${{ matrix.platform }} --publish always
+
+  # After every platform has published, attach a SHA256SUMS manifest so users
+  # can verify downloads independently of the signature. Needs no signing
+  # secrets — only a token to read/write the release assets.
+  checksums:
+    needs: [release, release-others]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Generate and upload SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"; cd "$work"
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --skip-existing
+          shopt -s nullglob
+          files=(*.dmg *.zip *.exe *.AppImage *.deb *.rpm)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No distributable artifacts found to checksum." >&2
+            exit 1
+          fi
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS \
+            -R "$GITHUB_REPOSITORY" --clobber
