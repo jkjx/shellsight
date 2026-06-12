@@ -58,11 +58,19 @@ because ShellSight doesn't intermediate the protocol.
 
 ## Install
 
-1. Download the latest `ShellSight-<version>-arm64.dmg` (Apple Silicon) or `…-x64.dmg` (Intel) from the [Releases page](https://github.com/jkjx/shellsight/releases).
+1. Download `ShellSight-<version>-arm64.dmg` (Apple Silicon) from the [Releases page](https://github.com/jkjx/shellsight/releases).
 2. Open the `.dmg` and drag **ShellSight** to **Applications**.
-3. Open **ShellSight** normally. Published macOS releases are signed and notarized.
+3. **First launch** — early builds aren't code-signed yet, so macOS Gatekeeper blocks the first open. Clear the quarantine flag once:
 
-> **Windows / Linux (experimental):** releases also carry an unsigned `.exe` (NSIS) and `.AppImage`. They install and run, but aren't CI-tested and some behavior is macOS-tuned — on Windows you'll get a SmartScreen prompt (**More info → Run anyway**).
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/ShellSight.app
+   ```
+
+   Then open ShellSight normally. (Signed & notarized builds — no prompt — will ship once code signing is set up.)
+
+> **Intel Macs:** only an Apple Silicon build is published right now. Intel users can [run from source](#run-it-development) for the moment.
+
+> **Windows / Linux (experimental):** the build pipeline also produces an unsigned `.exe` (NSIS) and `.AppImage`, but they aren't published yet and aren't CI-tested — some behavior is macOS-tuned. Build from source if you want to try them.
 
 ShellSight can't find your CLIs? It resolves your login shell's `PATH` at startup, so anything that works in your terminal should work — but if a tool lives somewhere unusual, set its full path in **Settings → Providers**.
 

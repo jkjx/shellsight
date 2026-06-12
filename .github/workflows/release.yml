@@ -17,6 +17,12 @@ concurrency:
 
 jobs:
   release:
+    # Automated signed releases are OFF until code signing is configured. Set
+    # repo variable RELEASES_ENABLED=true (Settings → Secrets and variables →
+    # Actions → Variables) once the Apple cert + signing secrets are in place.
+    # Until then, a pushed v* tag skips this job cleanly instead of failing on
+    # missing secrets (early releases are published manually, unsigned).
+    if: ${{ vars.RELEASES_ENABLED == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 40
     # Binds the signing secrets to a named environment. Add required reviewers
