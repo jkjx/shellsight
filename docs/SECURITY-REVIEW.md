@@ -1,8 +1,7 @@
-# Security review (pre-open-source)
+# Security overview
 
-Scope: a focused pass over ShellSight's attack surface before making the repo
-public — process spawning, IPC, filesystem access, Electron hardening, and the
-auto-updater. Date: initial v0.3 review.
+How ShellSight handles its attack surface — process spawning, IPC, filesystem
+access, Electron hardening, and the auto-updater. Reflects v0.3.
 
 ## Threat model
 
@@ -13,9 +12,9 @@ sense that it only ever displays the local bundle. The main realistic risks are:
 id, terminal output) escalate to file deletion or code execution, and (b) weak
 Electron defaults that would matter if a renderer compromise ever occurred.
 
-## Findings & resolutions
+## Hardening
 
-### Fixed in this review
+### Fixed
 
 - **Path traversal in `ClaudeStore.deleteSession` (latent).** The session id was
   interpolated straight into a filesystem path (`join(dir, \`${id}.jsonl\`)`).

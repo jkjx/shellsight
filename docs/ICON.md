@@ -1,7 +1,7 @@
 # App icon
 
 The ShellSight mark is a **coral scallop shell** — a play on *shell* (the
-terminal) + *mux* (multiplexing many sessions into one), and a single bold
+terminal) and *sight* (seeing every session at a glance), and a single bold
 silhouette that stays recognizable down to 16px.
 
 ## Source of truth
