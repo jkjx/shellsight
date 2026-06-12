@@ -1,13 +1,20 @@
-# ShellSight
+<p align="center">
+  <img src="docs/logo.png" alt="ShellSight" width="120" />
+</p>
 
-[![ci](https://github.com/jkjx/shellsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jkjx/shellsight/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#requirements)
+<h1 align="center">ShellSight</h1>
+
+<p align="center">
+  <a href="https://github.com/jkjx/shellsight/actions/workflows/ci.yml"><img src="https://github.com/jkjx/shellsight/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license: MIT" /></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/platform-macOS-lightgrey.svg" alt="platform: macOS" /></a>
+</p>
 
 A desktop GUI for **Claude Code**, **Codex**, and **OpenCode**. The center pane is the **real CLI TUI** running in a pty — every slash command works natively, today and forever. Around it, a T3-style sidebar reading directly from each provider's native session storage so projects and sessions persist across ShellSight and the underlying CLIs.
 
-<!-- SCREENSHOT: capture the app window and save it as docs/screenshot.png,
-     then uncomment the line below. See docs/SCREENSHOTS.md for how. -->
+<!-- SCREENSHOT: the logo hero above is a placeholder. Capture the app window,
+     save it as docs/screenshot.png, and uncomment the line below to swap it in
+     (a ~30s manual step — see docs/SCREENSHOTS.md). -->
 <!-- ![ShellSight](docs/screenshot.png) -->
 
 > **Status:** v0.3, macOS-first, early. Expect rough edges.

@@ -16,13 +16,16 @@ the Screen Recording permission), so the hero image is added by hand once.
 
 ## Wire it in
 
-Uncomment the image line near the top of `README.md`:
+The README currently shows `docs/logo.png` as a placeholder hero. Once you've
+saved a real `docs/screenshot.png`, uncomment the image line near the top of
+`README.md`:
 
 ```markdown
 ![ShellSight](docs/screenshot.png)
 ```
 
-That's it — GitHub renders it on the repo home page.
+That's it — GitHub renders it on the repo home page. (You can keep the logo
+block above it or remove it, your call.)
 
 ## Optional: a GIF
 
