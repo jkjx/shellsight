@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/) once it reaches 1.0.
 
 ## [Unreleased]
 
+### Fixed
+- Opening a Claude session that is still running as a background session
+  (`claude --bg`, or one moved to the background in the TUI) now attaches to it
+  with `claude attach` instead of failing with "is running as a background
+  session". (`src/main/claude-background.ts`)
+
 ### Removed
 - Removed the Claude-only MCP server management UI. MCP configuration remains
   available through the provider CLIs, such as Claude Code's `/mcp` command.

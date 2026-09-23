@@ -2,6 +2,7 @@ import { spawn, IDisposable, IPty } from 'node-pty'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { PaneActivityStatus, Provider } from '../shared/types.js'
+import { claudeBackgroundHandle } from './claude-background.js'
 import { cleanEnv } from './env.js'
 import { spawnSpec } from './providers.js'
 import { ShellMarkerParser } from './shell-markers.js'
@@ -48,12 +49,24 @@ export class PtyManager extends EventEmitter {
   }): Promise<string> {
     const id = randomUUID()
     const settings = await loadSettings()
-    const { cmd, args } = await spawnSpec(
+    const spec = await spawnSpec(
       opts.provider,
       opts.resumeSessionId,
       settings,
     )
+    const { cmd } = spec
+    let { args } = spec
     const resolvedCmd = await resolveOnPath(cmd)
+    // A Claude session still running in the background (`claude --bg`, or one
+    // sent there from the TUI) refuses `--resume`; attach to it instead.
+    // Closing the pane then just detaches — the session keeps running.
+    if (opts.provider === 'claude' && opts.resumeSessionId && resolvedCmd) {
+      const handle = await claudeBackgroundHandle(
+        resolvedCmd,
+        opts.resumeSessionId,
+      )
+      if (handle) args = ['attach', handle]
+    }
     if (!resolvedCmd) {
       throw new Error(
         `Command not found or not executable: ${cmd}. Set the full path in Settings → Providers.`,
