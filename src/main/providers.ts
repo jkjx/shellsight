@@ -94,12 +94,16 @@ export async function spawnSpec(
   provider: Provider,
   resumeSessionId: string | undefined,
   settings: Settings,
+  /** Claude only: branch a copy of the resumed session (`--fork-session`). */
+  forkSession = false,
 ): Promise<SpawnSpec> {
   switch (provider) {
     case 'claude': {
       const cmd = settings.claudeBin || 'claude'
       const extra = tokenizeArgs(settings.claudeArgs)
-      const base = resumeSessionId ? ['--resume', resumeSessionId] : []
+      const base = resumeSessionId
+        ? ['--resume', resumeSessionId, ...(forkSession ? ['--fork-session'] : [])]
+        : []
       return { cmd, args: [...extra, ...base] }
     }
     case 'codex': {

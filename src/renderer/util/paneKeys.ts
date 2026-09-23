@@ -6,6 +6,9 @@ export interface OpenPane {
   provider: Provider
   projectPath: string
   resumeSessionId?: string
+  /** Branch a copy of resumeSessionId instead of continuing it. The pane then
+   *  behaves like a new session until its forked id is reconciled. */
+  forkSession?: boolean
 }
 
 /** A sidebar multi-select reference to a session. */

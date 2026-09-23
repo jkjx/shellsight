@@ -38,6 +38,30 @@ describe('validation', () => {
     ).toThrow(/resumeSessionId/)
   })
 
+  it('only keeps forkSession for a Claude resume', () => {
+    const opts = { projectPath: '/tmp/project', cols: 80, rows: 24 }
+    expect(
+      validatePtyStartOptions({
+        ...opts,
+        provider: 'claude',
+        resumeSessionId: 'abc',
+        forkSession: true,
+      }).forkSession,
+    ).toBe(true)
+    expect(
+      validatePtyStartOptions({ ...opts, provider: 'claude', forkSession: true })
+        .forkSession,
+    ).toBeUndefined()
+    expect(
+      validatePtyStartOptions({
+        ...opts,
+        provider: 'codex',
+        resumeSessionId: 'abc',
+        forkSession: true,
+      }).forkSession,
+    ).toBeUndefined()
+  })
+
   it('normalizes and bounds schedule payloads', () => {
     expect(
       validateSchedule({

@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/) once it reaches 1.0.
 
 ## [Unreleased]
 
+### Added
+- Claude sessions running in the background show a **BG** badge in the
+  sidebar (pulsing while the agent works), and their context menu offers
+  **Stop background session**.
+- **Fork session** in a Claude session's context menu opens a copy of the
+  conversation under a new id (`claude --resume <id> --fork-session`).
+- A session that fails to start now shows a banner with **Retry** and
+  **Close** instead of a line of red text, and a CLI that prints an error and
+  exits right away keeps its pane open so the message stays readable.
+
+### Changed
+- Upgraded Electron 41 → 44 (41 no longer gets security fixes) and xterm.js
+  5 → 6; `npm audit` is clean.
+
 ### Fixed
 - Opening a Claude session that is still running as a background session
   (`claude --bg`, or one moved to the background in the TUI) now attaches to it

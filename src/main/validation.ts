@@ -279,10 +279,13 @@ export function validatePtyStartOptions(input: unknown): PtyStartOptions {
   const resumeSessionId = stringField(input, 'resumeSessionId', { max: 200 })
   if (resumeSessionId && !isSafeSessionId(resumeSessionId))
     throw new Error('resumeSessionId is invalid')
+  const forkSession = booleanField(input, 'forkSession')
   return {
     provider,
     projectPath,
     resumeSessionId,
+    forkSession:
+      forkSession && resumeSessionId && provider === 'claude' ? true : undefined,
     cols: numberField(input, 'cols', { integer: true, min: 1, max: 1000 }) ?? 80,
     rows: numberField(input, 'rows', { integer: true, min: 1, max: 300 }) ?? 24,
   }

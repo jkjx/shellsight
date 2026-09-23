@@ -29,6 +29,20 @@ describe('spawnSpec', () => {
     })
   })
 
+  it('claude: fork appends --fork-session to the resume', async () => {
+    await expect(spawnSpec('claude', 'abc123', base, true)).resolves.toEqual({
+      cmd: 'claude',
+      args: ['--resume', 'abc123', '--fork-session'],
+    })
+  })
+
+  it('claude: fork is ignored without a session to resume', async () => {
+    await expect(spawnSpec('claude', undefined, base, true)).resolves.toEqual({
+      cmd: 'claude',
+      args: [],
+    })
+  })
+
   it('claude: extra flags go before the resume args', async () => {
     const s: Settings = {
       ...base,

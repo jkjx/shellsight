@@ -127,7 +127,10 @@ export function usePanes() {
       // Prefer the reconciled on-disk id for panes that started as "new" —
       // without it, a restart restores them as fresh blank sessions instead
       // of resuming the conversation they became.
-      sessionId: p.resumeSessionId ?? resolved.get(p.key),
+      // A fork restores as the copy it became, never by re-forking.
+      sessionId: p.forkSession
+        ? resolved.get(p.key)
+        : (p.resumeSessionId ?? resolved.get(p.key)),
       active: p.key === activeKey,
     }))
     const timer = setTimeout(() => {
@@ -272,6 +275,27 @@ export function usePanes() {
       pushHistory(key)
     },
     [pushHistory, focusPaneKey],
+  )
+
+  /** Open a new Claude pane that forks `sessionId` (`--fork-session`). */
+  const openForkPane = useCallback(
+    (projectPath: string, sessionId: string) => {
+      const key = paneKeyFor('claude', projectPath, undefined, `fork-${Date.now()}`)
+      setOpenPanes((prev) => {
+        const next = new Map(prev)
+        next.set(key, {
+          key,
+          provider: 'claude',
+          projectPath,
+          resumeSessionId: sessionId,
+          forkSession: true,
+        })
+        return next
+      })
+      setActiveKey(key)
+      pushHistory(key)
+    },
+    [pushHistory],
   )
 
   const closePane = useCallback((key: string) => {
@@ -461,6 +485,7 @@ export function usePanes() {
     activeKey,
     livePanes,
     openPane,
+    openForkPane,
     closePane,
     closeActive,
     closeInactivePanes,

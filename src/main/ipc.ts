@@ -29,6 +29,10 @@ import type {
   WorkspacePane,
 } from '../shared/types.js'
 import { clampZoom } from '../shared/zoom.js'
+import {
+  listClaudeBackgroundSessions,
+  stopClaudeBackgroundSession,
+} from './claude-background.js'
 import { resolveSessionBatch } from './session-batch.js'
 import { PtyManager } from './pty.js'
 import { isKnownProvider, listProviderDefinitions } from './providers.js'
@@ -658,6 +662,25 @@ export function registerIpc(ctx: IpcContext): void {
   })
 
   handle('sessions:listJunk', async () => listJunkSessions())
+
+  // Resolved Claude binary, or null when Claude is disabled or not installed.
+  const claudeCommand = async (): Promise<string | null> => {
+    if (!(await isKnownProvider('claude'))) return null
+    const settings = await loadSettings()
+    return resolveOnPath(settings.claudeBin || 'claude')
+  }
+
+  handle('claude:listBackground', async () => {
+    const cmd = await claudeCommand()
+    return cmd ? listClaudeBackgroundSessions(cmd) : []
+  })
+
+  handle('claude:stopBackground', async (_e, sessionId: string) => {
+    assertSafeSessionId(sessionId)
+    const cmd = await claudeCommand()
+    if (!cmd) throw new Error('Claude Code is not available')
+    await stopClaudeBackgroundSession(cmd, sessionId)
+  })
 
   handle(
     'sessions:delete',

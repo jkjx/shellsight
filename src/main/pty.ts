@@ -44,6 +44,7 @@ export class PtyManager extends EventEmitter {
     provider: Provider
     projectPath: string
     resumeSessionId?: string
+    forkSession?: boolean
     cols: number
     rows: number
   }): Promise<string> {
@@ -53,14 +54,21 @@ export class PtyManager extends EventEmitter {
       opts.provider,
       opts.resumeSessionId,
       settings,
+      opts.forkSession,
     )
     const { cmd } = spec
     let { args } = spec
     const resolvedCmd = await resolveOnPath(cmd)
     // A Claude session still running in the background (`claude --bg`, or one
     // sent there from the TUI) refuses `--resume`; attach to it instead.
-    // Closing the pane then just detaches — the session keeps running.
-    if (opts.provider === 'claude' && opts.resumeSessionId && resolvedCmd) {
+    // Closing the pane then just detaches — the session keeps running. A fork
+    // works on a background session as-is, so it skips this.
+    if (
+      opts.provider === 'claude' &&
+      opts.resumeSessionId &&
+      !opts.forkSession &&
+      resolvedCmd
+    ) {
       const handle = await claudeBackgroundHandle(
         resolvedCmd,
         opts.resumeSessionId,

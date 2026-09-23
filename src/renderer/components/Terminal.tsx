@@ -38,6 +38,8 @@ interface Props {
   projectPath: string
   /** Resume an existing session of this provider. */
   resumeSessionId?: string
+  /** Branch a copy of resumeSessionId instead of continuing it (Claude). */
+  forkSession?: boolean
   /** Whether this terminal is currently visible to the user. */
   active: boolean
   settings: Settings
@@ -98,6 +100,7 @@ export function Terminal({
   provider,
   projectPath,
   resumeSessionId,
+  forkSession,
   active,
   settings,
   onExit,
@@ -129,6 +132,10 @@ export function Terminal({
       settings.scanInactivePanesForPrompts ?? false,
   })
   const [starting, setStarting] = useState(true)
+  // Set when the session never started; shown as a banner with Retry/Close.
+  const [failure, setFailure] = useState<string | null>(null)
+  // Bumped by Retry to rerun the whole pty lifecycle.
+  const [attempt, setAttempt] = useState(0)
   // Keep latest callbacks in refs so they don't retrigger the lifecycle effect.
   const onExitRef = useRef(onExit)
   const onPaneIdRef = useRef(onPaneId)
@@ -169,6 +176,7 @@ export function Terminal({
     if (!hostRef.current) return
     let disposed = false
     setStarting(true)
+    setFailure(null)
 
     const term = new XTerm({
       theme: resolveTerminalTheme(settings.terminalTheme),
@@ -422,30 +430,22 @@ export function Terminal({
     let offData = () => {}
     let offExit = () => {}
     const handlePtyExit = (e: { exitCode: number }) => {
-      // A pane that dies almost immediately with a non-zero code and no output
-      // never really started. Surface that explicitly instead of silently
-      // closing the pane and snapping focus back to the previous one (which
-      // looks like "every session I open just shows the last shell").
+      // A pane that dies almost immediately with a non-zero code never really
+      // started. Keep it open with a failure banner (and whatever error the
+      // CLI printed) instead of silently closing the pane and snapping focus
+      // back to the previous one (which looks like "every session I open just
+      // shows the last shell").
       const elapsed = startedAt ? Date.now() - startedAt : 0
-      if (elapsed < 2000 && e.exitCode !== 0 && !sawData) {
+      if (elapsed < 2000 && e.exitCode !== 0) {
         markReady()
-        if (activeRef.current) {
-          term.write(
-            `\r\n\x1b[31mThe ${provider} command exited immediately ` +
-              `(code ${e.exitCode}) without starting.\x1b[0m\r\n` +
-              `ShellSight found the command, but it exited before producing output. ` +
-              `Try opening a new session, or run the same provider resume command ` +
-              `in a normal terminal to see its full error.\r\n`,
-          )
-        } else {
-          appendPending(
-            `\r\n\x1b[31mThe ${provider} command exited immediately ` +
-              `(code ${e.exitCode}) without starting.\x1b[0m\r\n` +
-              `ShellSight found the command, but it exited before producing output. ` +
-              `Try opening a new session, or run the same provider resume command ` +
-              `in a normal terminal to see its full error.\r\n`,
-          )
-        }
+        flushPending()
+        setFailure(
+          sawData
+            ? `${providerLabel(provider)} exited with code ${e.exitCode} — see its message above.`
+            : `${providerLabel(provider)} exited immediately (code ${e.exitCode}) ` +
+                `without output. Run the same command in a normal terminal to ` +
+                `see its full error.`,
+        )
         return
       }
       onExitRef.current?.()
@@ -563,6 +563,7 @@ export function Terminal({
         provider,
         projectPath,
         resumeSessionId,
+        forkSession,
         cols: startCols,
         rows: startRows,
       })
@@ -596,9 +597,7 @@ export function Terminal({
         const msg = err instanceof Error ? err.message : String(err)
         console.error('[terminal] ptyStart failed:', err)
         markReady()
-        term.write(
-          `\r\n\x1b[31mFailed to start ${provider} session:\x1b[0m ${msg}\r\n`,
-        )
+        if (!disposed) setFailure(msg)
       })
 
     return () => {
@@ -636,6 +635,8 @@ export function Terminal({
     provider,
     projectPath,
     resumeSessionId,
+    forkSession,
+    attempt,
   ])
 
   useEffect(() => {
@@ -779,6 +780,25 @@ export function Terminal({
           </button>
         </div>
       )}
+      {failure && (
+        <div className="terminal-failure" role="alert">
+          <div className="terminal-failure-text">
+            <strong>
+              Couldn’t {forkSession ? 'fork' : resumeSessionId ? 'resume' : 'start'}{' '}
+              this {providerLabel(provider)} session
+            </strong>
+            <span>{failure}</span>
+          </div>
+          <div className="terminal-failure-actions">
+            <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+              Retry
+            </button>
+            <button type="button" onClick={() => onExitRef.current?.()}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
       {starting && (
         <div className="terminal-loading" role="status" aria-live="polite">
           <div className="terminal-spinner-wrap" aria-hidden="true">
@@ -788,8 +808,8 @@ export function Terminal({
             </span>
           </div>
           <div>
-            {resumeSessionId ? 'Resuming' : 'Starting'} {providerLabel(provider)}{' '}
-            session…
+            {forkSession ? 'Forking' : resumeSessionId ? 'Resuming' : 'Starting'}{' '}
+            {providerLabel(provider)} session…
           </div>
         </div>
       )}

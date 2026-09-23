@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { findBackgroundHandle } from './claude-background.js'
+import {
+  findBackgroundHandle,
+  parseBackgroundSessions,
+} from './claude-background.js'
 
 const agents = JSON.stringify([
   {
@@ -27,5 +30,20 @@ describe('findBackgroundHandle', () => {
     expect(findBackgroundHandle(agents, 'nope')).toBeNull()
     expect(findBackgroundHandle('not json', 'nope')).toBeNull()
     expect(findBackgroundHandle('{}', 'nope')).toBeNull()
+  })
+})
+
+describe('parseBackgroundSessions', () => {
+  it('keeps handle and status of background sessions only', () => {
+    const json = JSON.stringify([
+      { id: 'abc', kind: 'background', sessionId: 's1', status: 'busy' },
+      { id: 'def', kind: 'background', sessionId: 's2' },
+      { kind: 'interactive', sessionId: 's3', status: 'idle' },
+      { kind: 'background', sessionId: 's4' },
+    ])
+    expect(parseBackgroundSessions(json)).toEqual([
+      { sessionId: 's1', handle: 'abc', status: 'busy' },
+      { sessionId: 's2', handle: 'def', status: undefined },
+    ])
   })
 })

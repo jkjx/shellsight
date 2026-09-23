@@ -9,6 +9,7 @@ import type {
   PtyData,
   PtyExit,
   PtyActivity,
+  ClaudeBackgroundSession,
   PtyStartOptions,
   PtyStarted,
   ProjectDirectoryListing,
@@ -103,6 +104,12 @@ const api: ShellSightAPI = {
     ipcRenderer.invoke('sessions:listPinned') as Promise<Session[]>,
   listJunkSessions: () =>
     ipcRenderer.invoke('sessions:listJunk') as Promise<Session[]>,
+  listClaudeBackgroundSessions: () =>
+    ipcRenderer.invoke('claude:listBackground') as Promise<
+      ClaudeBackgroundSession[]
+    >,
+  stopClaudeBackgroundSession: (sessionId) =>
+    ipcRenderer.invoke('claude:stopBackground', sessionId),
   deleteSession: (provider: Provider, sessionId) =>
     ipcRenderer.invoke('sessions:delete', provider, sessionId),
   bulkSetSessionArchived: (refs, archived) =>

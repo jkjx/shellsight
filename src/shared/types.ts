@@ -79,6 +79,9 @@ export interface PtyStartOptions {
   provider: Provider
   /** Resume an existing session of this provider. */
   resumeSessionId?: string
+  /** With resumeSessionId (Claude only): branch a copy of that session under a
+   *  new id instead of continuing it (`--fork-session`). */
+  forkSession?: boolean
   /** Initial terminal dimensions — measured by the renderer before spawn. */
   cols: number
   rows: number
@@ -115,6 +118,15 @@ export interface PtyStarted {
 export interface PtyData {
   paneId: string
   data: string
+}
+
+/** A Claude session running as a background session (`claude agents`). */
+export interface ClaudeBackgroundSession {
+  sessionId: string
+  /** Short id that `claude attach` / `claude stop` take. */
+  handle: string
+  /** Agent activity as the CLI reports it, e.g. "busy" or "idle". */
+  status?: string
 }
 
 export interface PtyExit {
@@ -408,6 +420,11 @@ export interface ShellSightAPI {
   listPinnedSessions(): Promise<Session[]>
   /** Every session currently in Junk, including sessions hidden from normal lists. */
   listJunkSessions(): Promise<Session[]>
+  /** Claude sessions currently running in the background. Empty when the
+   *  Claude CLI is missing, disabled, or too old to report them. */
+  listClaudeBackgroundSessions(): Promise<ClaudeBackgroundSession[]>
+  /** Stop a background Claude session; its conversation is kept. */
+  stopClaudeBackgroundSession(sessionId: string): Promise<void>
 
   // Custom providers
   listCustomProviders(): Promise<CustomProvider[]>

@@ -15,8 +15,13 @@ import { Terminal } from './components/Terminal'
 import { useAppData } from './hooks/useAppData'
 import { useExplorerLayout } from './hooks/useExplorerLayout'
 import { usePanes } from './hooks/usePanes'
+import {
+  BackgroundSessionsContext,
+  useClaudeBackgroundSessions,
+} from './hooks/useClaudeBackgroundSessions'
 import { useSidebarLayout } from './hooks/useSidebarLayout'
 import { rangeKeys } from './util/selection'
+import { sessionMenuItems } from './util/session-menu'
 import {
   paneKeyFor,
   sessionKeyFor,
@@ -66,6 +71,7 @@ export function App() {
     activeKey,
     livePanes,
     openPane,
+    openForkPane,
     closePane,
     closeActive,
     closeInactivePanes,
@@ -81,6 +87,14 @@ export function App() {
     canGoBack,
     canGoForward,
   } = usePanes()
+
+  const {
+    backgroundSessions,
+    refresh: refreshBackgroundSessions,
+  } = useClaudeBackgroundSessions(
+    providerDefs.some((p) => p.id === 'claude') &&
+      providerAvail?.['claude'] !== false,
+  )
 
   const { sidebarCollapsed, setSidebarCollapsed, sidebarWidth, onResizeStart } =
     useSidebarLayout(settings.sidebarWidth, settings.sidebarCollapsed)
@@ -552,6 +566,28 @@ export function App() {
     ],
   )
 
+  const stopBackgroundSession = useCallback(
+    async (session: Session) => {
+      if (
+        !(await api.confirm({
+          message: `Stop the background session "${session.title}"?`,
+          detail:
+            'Any work it is doing is interrupted. The conversation is kept and can be resumed.',
+          confirmLabel: 'Stop',
+          destructive: true,
+        }))
+      )
+        return
+      try {
+        await api.stopClaudeBackgroundSession(session.id)
+      } catch (err) {
+        console.error('[claude] stop background session failed:', err)
+      }
+      await refreshBackgroundSessions()
+    },
+    [refreshBackgroundSessions],
+  )
+
   const bulkArchiveProjects = useCallback(
     async (archive: boolean) => {
       for (const id of selectedProjects)
@@ -669,169 +705,64 @@ export function App() {
         })
         return
       }
-      const unread = session.updatedAt > (session.readAt ?? 0)
-      const readItem: ContextMenuItem = {
-        label: unread ? 'Mark as read' : 'Mark as unread',
-        onSelect: () => {
-          const key = sessionKeyFor(
-            session.provider,
-            session.projectId,
-            session.id,
-          )
+      const items = sessionMenuItems(session, {
+        canDelete:
+          providerDefs.find((p) => p.id === session.provider)
+            ?.canDeleteSessions ?? false,
+        isBackground:
+          session.provider === 'claude' && backgroundSessions.has(session.id),
+        toggleRead: (unread) => {
           if (unread) manuallyUnreadSessionKeysRef.current.delete(key)
           else manuallyUnreadSessionKeysRef.current.add(key)
-          markSessionRead(
-            session.projectId,
-            session.provider,
-            session.id,
-            unread,
-          )
+          markSessionRead(session.projectId, session.provider, session.id, unread)
         },
-      }
-      const pinItem: ContextMenuItem = {
-        label: session.pinned ? 'Unpin session' : 'Pin session',
-        onSelect: () =>
+        togglePinned: () =>
           setSessionPinned(
             session.projectId,
             session.provider,
             session.id,
             !session.pinned,
           ),
-      }
-      if (session.provider === 'shell') {
-        const items: ContextMenuItem[] = [
-          readItem,
-          pinItem,
-          {
-            label: session.archived ? 'Unarchive session' : 'Archive session',
-            onSelect: async () => {
-              await api.setSessionArchived(
-                session.provider,
-                session.id,
-                !session.archived,
-              )
-              await refreshSessions(session.projectId)
-            },
-          },
-          {
-            label: 'Rename session',
-            onSelect: () => {
-              setPromptReq({
-                title: 'Rename session',
-                initialValue: session.title,
-                placeholder: 'Session title',
-                onSubmit: (next) => {
-                  void (async () => {
-                    await api.setSessionTitle(session.provider, session.id, next)
-                    await refreshSessions(session.projectId)
-                  })()
-                },
-              })
-            },
-          },
-          {
-            label: 'Reveal in Finder',
-            onSelect: () => void api.revealInFinder(session.projectId),
-          },
-          {
-            label: 'Move to Junk',
-            danger: true,
-            onSelect: async () => {
-              if (
-                settings.confirmSessionDelete &&
-                !(await api.confirm({
-                  message: `Move "${session.title}" to Junk?`,
-                  detail:
-                    'This session can be restored from Settings for 30 days.',
-                  confirmLabel: 'OK',
-                  destructive: true,
-                }))
-              ) {
-                return
-              }
-              await api.deleteSession(session.provider, session.id)
-              await refreshSessions(session.projectId)
-              await refreshProjects()
-              const k = paneKeyFor(session.provider, session.projectId, session.id)
-              closePane(k)
-            },
-          },
-        ]
-        setCtxMenu({ x: e.clientX, y: e.clientY, items })
-        return
-      }
-      const canDeleteSession =
-        providerDefs.find((p) => p.id === session.provider)?.canDeleteSessions ??
-        false
-      const items: ContextMenuItem[] = [
-        readItem,
-        pinItem,
-        {
-          label: session.archived ? 'Unarchive session' : 'Archive session',
-          onSelect: async () => {
+        toggleArchived: () =>
+          void (async () => {
             await api.setSessionArchived(
               session.provider,
               session.id,
               !session.archived,
             )
             await refreshSessions(session.projectId)
-          },
-        },
-        {
-          label: 'Rename session',
-          onSelect: () => {
-            setPromptReq({
-              title: 'Rename session',
-              initialValue: session.title,
-              placeholder: 'Session title',
-              onSubmit: (next) => {
-                void (async () => {
-                  await api.setSessionTitle(session.provider, session.id, next)
-                  await refreshSessions(session.projectId)
-                })()
-              },
-            })
-          },
-        },
-        {
-          label: 'Move to Junk',
-          danger: true,
-          disabled: !canDeleteSession,
-          onSelect: async () => {
-            if (!canDeleteSession) return
-            if (
-              !settings.confirmSessionDelete ||
-              (await api.confirm({
-                message: `Move "${session.title}" to Junk?`,
-                detail:
-                  'This session can be restored from Settings for 30 days.',
-                confirmLabel: 'OK',
-                destructive: true,
-              }))
-            ) {
-              await api.deleteSession(session.provider, session.id)
-              await refreshSessions(session.projectId)
-              await refreshProjects()
-              // Close any pane resuming this session.
-              const k = paneKeyFor(session.provider, session.projectId, session.id)
-              closePane(k)
-            }
-          },
-        },
-      ]
+          })(),
+        rename: () =>
+          setPromptReq({
+            title: 'Rename session',
+            initialValue: session.title,
+            placeholder: 'Session title',
+            onSubmit: (next) => {
+              void (async () => {
+                await api.setSessionTitle(session.provider, session.id, next)
+                await refreshSessions(session.projectId)
+              })()
+            },
+          }),
+        revealInFinder: () => void api.revealInFinder(session.projectId),
+        fork: () => openForkPane(session.projectId, session.id),
+        stopBackground: () => void stopBackgroundSession(session),
+        moveToJunk: () => void moveSessionToJunk(session),
+      })
       setCtxMenu({ x: e.clientX, y: e.clientY, items })
     },
     [
-      closePane,
-      refreshSessions,
-      refreshProjects,
       selectedSessions,
       providerDefs,
+      backgroundSessions,
       bulkArchiveSessions,
       bulkDeleteSessions,
       markSessionRead,
       setSessionPinned,
-      settings.confirmSessionDelete,
+      refreshSessions,
+      openForkPane,
+      stopBackgroundSession,
+      moveSessionToJunk,
     ],
   )
 
@@ -985,41 +916,43 @@ export function App() {
               className="sidebar-wrap"
               style={{ width: sidebarWidth }}
             >
-              <Sidebar
-                loading={initialLoading}
-                projects={sidebarProjects}
-                sessionsByProject={sessionsByProject}
-                pinnedSessions={pinnedSessions}
-                projectNames={projectNames}
-                livePanes={livePanes}
-                active={sidebarSelection}
-                selectedProjects={selectedProjects}
-                selectedSessionKeys={selectedSessionKeys}
-                expanded={expanded}
-                expandedSessions={expandedSessions}
-                showArchivedProjects={showArchivedProjects}
-                showArchivedSessions={showArchivedSessions}
-                sessionListLimit={settings.sessionListLimit ?? 6}
-                onProjectClick={onProjectClick}
-                onSelectSession={onSelectSession}
-                onSelectLivePane={onSelectLivePane}
-                onNewSessionInProject={onNewSessionInProject}
-                onProjectContext={onProjectContext}
-                onSessionContext={onSessionContext}
-                onLivePaneContext={onLivePaneContext}
-                onClearSelections={clearSelections}
-                onBulkArchiveSessions={bulkArchiveSessions}
-                onBulkDeleteSessions={bulkDeleteSessions}
-                onDeleteSession={moveSessionToJunk}
-                onBulkArchiveProjects={bulkArchiveProjects}
-                onToggleExpandedSessions={onToggleExpandedSessions}
-                onOpenSearch={onOpenSearch}
-                onOpenSettings={onOpenSettings}
-                onOpenSchedules={onOpenSchedules}
-                onOpenNewSessionMenu={onOpenNewSessionMenu}
-                onAddProject={onAddProject}
-                onReorderProjects={onReorderProjects}
-              />
+              <BackgroundSessionsContext.Provider value={backgroundSessions}>
+                <Sidebar
+                  loading={initialLoading}
+                  projects={sidebarProjects}
+                  sessionsByProject={sessionsByProject}
+                  pinnedSessions={pinnedSessions}
+                  projectNames={projectNames}
+                  livePanes={livePanes}
+                  active={sidebarSelection}
+                  selectedProjects={selectedProjects}
+                  selectedSessionKeys={selectedSessionKeys}
+                  expanded={expanded}
+                  expandedSessions={expandedSessions}
+                  showArchivedProjects={showArchivedProjects}
+                  showArchivedSessions={showArchivedSessions}
+                  sessionListLimit={settings.sessionListLimit ?? 6}
+                  onProjectClick={onProjectClick}
+                  onSelectSession={onSelectSession}
+                  onSelectLivePane={onSelectLivePane}
+                  onNewSessionInProject={onNewSessionInProject}
+                  onProjectContext={onProjectContext}
+                  onSessionContext={onSessionContext}
+                  onLivePaneContext={onLivePaneContext}
+                  onClearSelections={clearSelections}
+                  onBulkArchiveSessions={bulkArchiveSessions}
+                  onBulkDeleteSessions={bulkDeleteSessions}
+                  onDeleteSession={moveSessionToJunk}
+                  onBulkArchiveProjects={bulkArchiveProjects}
+                  onToggleExpandedSessions={onToggleExpandedSessions}
+                  onOpenSearch={onOpenSearch}
+                  onOpenSettings={onOpenSettings}
+                  onOpenSchedules={onOpenSchedules}
+                  onOpenNewSessionMenu={onOpenNewSessionMenu}
+                  onAddProject={onAddProject}
+                  onReorderProjects={onReorderProjects}
+                />
+              </BackgroundSessionsContext.Provider>
             </aside>
             <div
               className="resize-handle"
@@ -1091,6 +1024,7 @@ export function App() {
                     provider={p.provider}
                     projectPath={p.projectPath}
                     resumeSessionId={p.resumeSessionId}
+                    forkSession={p.forkSession}
                     active={p.key === activeKey}
                     settings={settings}
                     onPaneId={(pid) =>
@@ -1099,7 +1033,8 @@ export function App() {
                         p.key,
                         p.provider,
                         p.projectPath,
-                        p.resumeSessionId,
+                        // A fork starts as a new session; its id is reconciled.
+                        p.forkSession ? undefined : p.resumeSessionId,
                         sessionsByProject[p.projectPath]
                           ? sessionsByProject[p.projectPath]
                               .filter((s) => s.provider === p.provider)
